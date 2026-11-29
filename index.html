@@ -149,6 +149,7 @@ details.rev .in{padding:0 12px 12px}
 <script src="questions.js"></script>
 <script src="q-tech.js"></script>
 <script src="q-logic.js"></script>
+<script src="q-hard.js"></script>
 <script src="manuale-a.js"></script>
 <script src="manuale-b.js"></script>
 <script src="manuale-c.js"></script>
@@ -179,7 +180,8 @@ var TOPICS = {
 };
 
 function hash(s){var h=5381,i;for(i=0;i<s.length;i++){h=((h<<5)+h+s.charCodeAt(i))|0}return (h>>>0).toString(36);}
-var BANK = window.QUESTIONS.map(function(r){return {id:hash(r[1]),t:r[0],q:r[1],o:r[2],e:r[3]};});
+var HARDSET={};(window.HARD||[]).forEach(function(r){HARDSET[r[1]]=1;});
+var BANK = window.QUESTIONS.map(function(r){return {id:hash(r[1]),t:r[0],q:r[1],o:r[2],e:r[3],hard:!!HARDSET[r[1]]};});
 
 var SCHEDE = [
  {t:"PR FESR Lazio 2021-2027",b:[
@@ -322,7 +324,7 @@ function renderSimHome(v){
   var nSel=el("select",{id:"sim-n","aria-label":"Numero di quesiti"},[["30","30 quesiti, 30 minuti"],["40","40 quesiti, 40 minuti"],["60","60 quesiti, 60 minuti"],["80","80 quesiti, 80 minuti"]].map(function(o){return el("option",{value:o[0],text:o[1]});}));
   nSel.value="40";
   var pen=el("input",{type:"checkbox",id:"sim-pen"});
-  var mix=el("select",{id:"sim-mix","aria-label":"Composizione"},[["mix","Mista: 40% logica, 60% tecnica"],["log","Solo logica"],["tec","Solo tecnica"]].map(function(o){return el("option",{value:o[0],text:o[1]});}));
+  var mix=el("select",{id:"sim-mix","aria-label":"Composizione"},[["mix","Mista: 40% logica, 60% tecnica"],["dif","Difficile: quesiti di livello alto"],["log","Solo logica"],["tec","Solo tecnica"]].map(function(o){return el("option",{value:o[0],text:o[1]});}));
   v.appendChild(el("div",{class:"card"},[
     el("h2",{text:"Simulazione d'esame"}),
     el("p",{text:"Un minuto per domanda, soglia di superamento 70/100. I quesiti si pescano prima tra quelli mai visti, poi tra quelli sbagliati. In ogni simulazione ci sono anche quesiti numerici, deduttivi e di calcolo generati al momento, quindi diversi ogni volta. Si naviga liberamente tra le domande e si segnalano quelle da rivedere. La correzione arriva alla fine."}),
@@ -421,6 +423,15 @@ function importProgress(e){
 function startSim(n,mixType,penalty){
   var logic=BANK.filter(function(q){return TOPICS[q.t].g==="Logica";});
   var tech=BANK.filter(function(q){return TOPICS[q.t].g==="Tecnica";});
+  if(mixType==="dif"){
+    var H=BANK.filter(function(q){return q.hard;}),hl=H.filter(function(q){return TOPICS[q.t].g==="Logica";}),ht=H.filter(function(q){return TOPICS[q.t].g==="Tecnica";});
+    var nl2=Math.round(n*0.4),G2=gen("logic",Math.max(0,nl2-hl.length)).concat(gen("cal",Math.max(0,n-nl2-ht.length)));
+    var pk=smartPick(hl,nl2).concat(smartPick(ht,n-nl2));
+    pk=pk.concat(G2).slice(0,n);
+    if(pk.length<n)pk=pk.concat(smartPick(BANK.filter(function(q){return pk.indexOf(q)<0;}),n-pk.length));
+    begin({mode:"sim",label:"Difficile",penalty:penalty,qs:shuffle(pk),limit:pk.length*60});
+    return;
+  }
   var nl=mixType==="log"?n:mixType==="tec"?0:Math.round(n*0.4), nt=n-nl;
   var L=gen("logic",Math.round(nl*0.35)), T=gen("cal",Math.round(nt*0.12));
   var picked=shuffle(smartPick(logic,nl-L.length).concat(L,T,smartPick(tech,nt-T.length)));
@@ -452,6 +463,9 @@ function renderTopics(v){
     g2.appendChild(el("button",{class:"topic",onclick:function(){begin({mode:"topic",label:x[0].split(":")[0]+" (generato)",qs:gen(x[1],x[2])});}},[el("span",{text:x[0]}),el("small",{text:x[2]+" nuovi"})]));
   });
   v.appendChild(g2);
+  var HB=BANK.filter(function(q){return q.hard;});
+  v.appendChild(el("div",{class:"group-title",text:"Livello difficile"}));
+  v.appendChild(el("button",{class:"topic",onclick:function(){begin({mode:"topic",label:"Quesiti difficili",qs:smartPick(HB,20)});}},[el("span",{text:"20 quesiti difficili con correzione immediata"}),el("small",{text:unseenCount(HB)+"/"+HB.length})]));
   v.appendChild(el("div",{class:"group-title",text:"Tutto"}));
   v.appendChild(el("button",{class:"topic",onclick:function(){begin({mode:"topic",label:"Quesiti misti",qs:smartPick(BANK,30)});}},[el("span",{text:"30 quesiti misti, con priorità ai nuovi"}),el("small",{text:unseenCount(BANK)+"/"+BANK.length})]));
 }
