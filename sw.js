@@ -1,4 +1,4 @@
-const CACHE="lazio-innova-v4";
+const CACHE="lazio-innova-v5";
 const FILES=["./","index.html","manifest.json","icon-180.png","questions.js","q-tech.js","q-logic.js","q-hard.js","manuale-a.js","manuale-b.js","manuale-c.js","gen.js"];
 self.addEventListener("install",function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(FILES);}).then(function(){return self.skipWaiting();}));

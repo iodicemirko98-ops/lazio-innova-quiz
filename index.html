@@ -324,7 +324,7 @@ function renderSimHome(v){
   var nSel=el("select",{id:"sim-n","aria-label":"Numero di quesiti"},[["30","30 quesiti, 30 minuti"],["40","40 quesiti, 40 minuti"],["60","60 quesiti, 60 minuti"],["80","80 quesiti, 80 minuti"]].map(function(o){return el("option",{value:o[0],text:o[1]});}));
   nSel.value="40";
   var pen=el("input",{type:"checkbox",id:"sim-pen"});
-  var mix=el("select",{id:"sim-mix","aria-label":"Composizione"},[["mix","Mista: 40% logica, 60% tecnica"],["dif","Difficile: quesiti di livello alto"],["log","Solo logica"],["tec","Solo tecnica"]].map(function(o){return el("option",{value:o[0],text:o[1]});}));
+  var mix=el("select",{id:"sim-mix","aria-label":"Composizione"},[["mix","Mista: 40% logica, 60% tecnica"],["new","Solo domande mai fatte ("+unseenCount(BANK)+" disponibili)"],["dif","Difficile: quesiti di livello alto"],["log","Solo logica"],["tec","Solo tecnica"]].map(function(o){return el("option",{value:o[0],text:o[1]});}));
   v.appendChild(el("div",{class:"card"},[
     el("h2",{text:"Simulazione d'esame"}),
     el("p",{text:"Un minuto per domanda, soglia di superamento 70/100. I quesiti si pescano prima tra quelli mai visti, poi tra quelli sbagliati. In ogni simulazione ci sono anche quesiti numerici, deduttivi e di calcolo generati al momento, quindi diversi ogni volta. Si naviga liberamente tra le domande e si segnalano quelle da rivedere. La correzione arriva alla fine."}),
@@ -423,6 +423,16 @@ function importProgress(e){
 function startSim(n,mixType,penalty){
   var logic=BANK.filter(function(q){return TOPICS[q.t].g==="Logica";});
   var tech=BANK.filter(function(q){return TOPICS[q.t].g==="Tecnica";});
+  if(mixType==="new"){
+    var U=BANK.filter(function(q){return !store.seen[q.id];});
+    var ul=U.filter(function(q){return TOPICS[q.t].g==="Logica";}),ut=U.filter(function(q){return TOPICS[q.t].g==="Tecnica";});
+    var nl3=Math.min(ul.length,Math.round(n*0.4)),nt3=Math.min(ut.length,n-nl3);
+    if(nl3+nt3<n)nl3=Math.min(ul.length,n-nt3);
+    var pk3=shuffle(ul).slice(0,nl3).concat(shuffle(ut).slice(0,nt3));
+    if(pk3.length<n)pk3=pk3.concat(gen("logic",Math.ceil((n-pk3.length)/2)),gen("cal",Math.floor((n-pk3.length)/2)));
+    begin({mode:"sim",label:"Mai fatte",penalty:penalty,qs:shuffle(pk3.slice(0,n)),limit:Math.min(pk3.length,n)*60});
+    return;
+  }
   if(mixType==="dif"){
     var H=BANK.filter(function(q){return q.hard;}),hl=H.filter(function(q){return TOPICS[q.t].g==="Logica";}),ht=H.filter(function(q){return TOPICS[q.t].g==="Tecnica";});
     var nl2=Math.round(n*0.4),G2=gen("logic",Math.max(0,nl2-hl.length)).concat(gen("cal",Math.max(0,n-nl2-ht.length)));
@@ -464,6 +474,9 @@ function renderTopics(v){
   });
   v.appendChild(g2);
   var HB=BANK.filter(function(q){return q.hard;});
+  var UB=BANK.filter(function(q){return !store.seen[q.id];});
+  v.appendChild(el("div",{class:"group-title",text:"Solo domande mai fatte"}));
+  v.appendChild(el("button",{class:"topic",disabled:UB.length?null:"",onclick:function(){begin({mode:"topic",label:"Mai fatte",qs:shuffle(UB).slice(0,20)});}},[el("span",{text:UB.length?"20 domande mai fatte, con correzione immediata":"Hai già fatto tutte le domande"}),el("small",{text:UB.length+" rimaste"})]));
   v.appendChild(el("div",{class:"group-title",text:"Livello difficile"}));
   v.appendChild(el("button",{class:"topic",onclick:function(){begin({mode:"topic",label:"Quesiti difficili",qs:smartPick(HB,20)});}},[el("span",{text:"20 quesiti difficili con correzione immediata"}),el("small",{text:unseenCount(HB)+"/"+HB.length})]));
   v.appendChild(el("div",{class:"group-title",text:"Tutto"}));
